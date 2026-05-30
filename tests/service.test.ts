@@ -1,0 +1,63 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import Database from "better-sqlite3";
+import { initSchema, seedLanguages, seedKnown } from "../lib/db";
+import { runStep, absorbStep } from "../lib/service";
+import { listKnown } from "../lib/repo/known";
+import { recentSteps } from "../lib/repo/steps";
+import type { AiClient } from "../lib/ai";
+
+let db: Database.Database;
+
+const validJson = JSON.stringify({
+  type: "extend",
+  anchor_item_id: 1,
+  result_text: "こんにちは、みんな",
+  result_reading: "konnichiwa, minna",
+  result_translation: "hello, everyone",
+  new_word: "みんな",
+  new_word_reading: "minna",
+  new_word_meaning: "everyone",
+  explanation: "Greets a group.",
+});
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  initSchema(db);
+  seedLanguages(db);
+  seedKnown(db);
+});
+
+describe("runStep", () => {
+  it("persists and returns a step on success", async () => {
+    const client: AiClient = { generate: async () => validJson };
+    const r = await runStep(db, client, 1, "2026-05-31");
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.step.result_text).toBe("こんにちは、みんな");
+    expect(recentSteps(db, 1, 5).length).toBe(1);
+  });
+
+  it("returns an error and persists nothing on failure", async () => {
+    const client: AiClient = { generate: async () => "broken" };
+    const r = await runStep(db, client, 1, "2026-05-31");
+    expect(r.ok).toBe(false);
+    expect(recentSteps(db, 1, 5).length).toBe(0);
+  });
+});
+
+describe("absorbStep", () => {
+  it("adds the new word to known items and marks the step absorbed", async () => {
+    const client: AiClient = { generate: async () => validJson };
+    const r = await runStep(db, client, 1, "2026-05-31");
+    if (!r.ok) throw new Error("setup failed");
+    const before = listKnown(db, 1).length;
+    const added = absorbStep(db, r.step.id);
+    expect(added?.term).toBe("みんな");
+    expect(added?.source).toBe("expansion");
+    expect(listKnown(db, 1).length).toBe(before + 1);
+    expect(recentSteps(db, 1, 5)[0].absorbed).toBe(1);
+  });
+
+  it("returns null for an unknown step id", () => {
+    expect(absorbStep(db, 999)).toBeNull();
+  });
+});
