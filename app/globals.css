@@ -1,0 +1,57 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  background: #faf8f5;
+  color: #222;
+}
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px;
+}
+nav {
+  display: flex;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid #e5e0d8;
+}
+nav a {
+  text-decoration: none;
+  color: #6b4f2a;
+  font-weight: 600;
+}
+button {
+  font: inherit;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: none;
+  background: #6b4f2a;
+  color: white;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.card {
+  background: white;
+  border: 1px solid #e5e0d8;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+}
+.term {
+  font-size: 1.4rem;
+}
+.reading {
+  color: #888;
+}
+.error {
+  color: #b00020;
+}
+ul {
+  padding-left: 18px;
+}
