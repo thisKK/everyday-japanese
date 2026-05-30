@@ -1,0 +1,66 @@
+import type { DB } from "../db";
+import type { KnownItem } from "../types";
+
+export interface CreateKnownInput {
+  language_id: number;
+  term: string;
+  reading: string;
+  meaning: string;
+  source: "manual" | "expansion";
+}
+
+export interface UpdateKnownInput {
+  term: string;
+  reading: string;
+  meaning: string;
+}
+
+export function listKnown(db: DB, languageId: number): KnownItem[] {
+  return db
+    .prepare(
+      "SELECT * FROM known_items WHERE language_id = ? ORDER BY created_at ASC, id ASC",
+    )
+    .all(languageId) as KnownItem[];
+}
+
+export function getKnown(db: DB, id: number): KnownItem | null {
+  return (
+    (db.prepare("SELECT * FROM known_items WHERE id = ?").get(id) as
+      | KnownItem
+      | undefined) ?? null
+  );
+}
+
+export function createKnown(db: DB, input: CreateKnownInput): KnownItem {
+  const info = db
+    .prepare(
+      "INSERT INTO known_items (language_id, term, reading, meaning, source) VALUES (?, ?, ?, ?, ?)",
+    )
+    .run(
+      input.language_id,
+      input.term,
+      input.reading,
+      input.meaning,
+      input.source,
+    );
+  return getKnown(db, Number(info.lastInsertRowid)) as KnownItem;
+}
+
+export function updateKnown(
+  db: DB,
+  id: number,
+  input: UpdateKnownInput,
+): KnownItem | null {
+  const info = db
+    .prepare(
+      "UPDATE known_items SET term = ?, reading = ?, meaning = ? WHERE id = ?",
+    )
+    .run(input.term, input.reading, input.meaning, id);
+  if (info.changes === 0) return null;
+  return getKnown(db, id);
+}
+
+export function deleteKnown(db: DB, id: number): boolean {
+  const info = db.prepare("DELETE FROM known_items WHERE id = ?").run(id);
+  return info.changes > 0;
+}
