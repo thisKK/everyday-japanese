@@ -1,0 +1,11 @@
+node_modules
+.next
+data
+.git
+.gitignore
+*.db
+*.db-*
+*.tsbuildinfo
+npm-debug.log*
+.env
+docs

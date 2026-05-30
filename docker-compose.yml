@@ -1,0 +1,27 @@
+# Everyday Japanese
+#
+# NOTE: This app uses SQLite (better-sqlite3) — an embedded, file-based database.
+# There is NO separate database server to run. The "database" is a single file,
+# so this Compose file runs the app and keeps that file in a named volume
+# (everyday-japanese-data) mounted at /app/data, so your vocabulary and steps
+# survive container restarts and rebuilds.
+#
+# The schema is created and the five beginner Japanese words are seeded
+# automatically on first start (see lib/db.ts).
+
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # Required for the "Next step" AI generation. Set it in a .env file next
+      # to this compose file (ANTHROPIC_API_KEY=sk-ant-...) or in your shell.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DB_PATH: /app/data/app.db
+    volumes:
+      - everyday-japanese-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  everyday-japanese-data:
