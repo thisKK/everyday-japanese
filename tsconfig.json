@@ -10,7 +10,6 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "incremental": true,
-    "baseUrl": ".",
     "paths": { "@/*": ["./*"] },
     "plugins": [{ "name": "next" }]
   },
