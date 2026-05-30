@@ -55,3 +55,62 @@ Respond with ONLY a JSON object, no markdown, in exactly this shape:
   "explanation": string
 }`;
 }
+
+export type ParseResult =
+  | { ok: true; value: StepResult }
+  | { ok: false; error: string };
+
+const STRING_FIELDS: (keyof StepResult)[] = [
+  "result_text",
+  "result_reading",
+  "result_translation",
+  "new_word",
+  "new_word_reading",
+  "new_word_meaning",
+  "explanation",
+];
+
+function extractJson(text: string): string {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced) return fenced[1].trim();
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start !== -1 && end !== -1 && end > start)
+    return text.slice(start, end + 1);
+  return text.trim();
+}
+
+export function parseStepResponse(text: string): ParseResult {
+  let obj: any;
+  try {
+    obj = JSON.parse(extractJson(text));
+  } catch {
+    return { ok: false, error: "Response was not valid JSON." };
+  }
+  if (typeof obj !== "object" || obj === null) {
+    return { ok: false, error: "Response was not a JSON object." };
+  }
+  if (obj.type !== "extend" && obj.type !== "branch") {
+    return { ok: false, error: "Field 'type' must be 'extend' or 'branch'." };
+  }
+  if (typeof obj.anchor_item_id !== "number") {
+    return { ok: false, error: "Field 'anchor_item_id' must be a number." };
+  }
+  for (const f of STRING_FIELDS) {
+    if (typeof obj[f] !== "string" || obj[f].trim() === "") {
+      return { ok: false, error: `Field '${f}' must be a non-empty string.` };
+    }
+  }
+  const value: StepResult = {
+    type: obj.type,
+    anchor_item_id: obj.anchor_item_id,
+    result_text: obj.result_text,
+    result_reading: obj.result_reading,
+    result_translation: obj.result_translation,
+    new_word: obj.new_word,
+    new_word_reading: obj.new_word_reading,
+    new_word_meaning: obj.new_word_meaning,
+    explanation: obj.explanation,
+  };
+  return { ok: true, value };
+}

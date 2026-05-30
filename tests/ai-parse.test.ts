@@ -1,0 +1,46 @@
+import { describe, it, expect } from "vitest";
+import { parseStepResponse } from "../lib/ai";
+
+const valid = JSON.stringify({
+  type: "extend",
+  anchor_item_id: 1,
+  result_text: "こんにちは、みんな",
+  result_reading: "konnichiwa, minna",
+  result_translation: "hello, everyone",
+  new_word: "みんな",
+  new_word_reading: "minna",
+  new_word_meaning: "everyone",
+  explanation: "Greets a group.",
+});
+
+describe("parseStepResponse", () => {
+  it("parses a valid JSON object", () => {
+    const r = parseStepResponse(valid);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.new_word).toBe("みんな");
+  });
+
+  it("parses JSON wrapped in markdown code fences", () => {
+    const r = parseStepResponse("```json\n" + valid + "\n```");
+    expect(r.ok).toBe(true);
+  });
+
+  it("rejects a missing required field", () => {
+    const obj = JSON.parse(valid);
+    delete obj.new_word;
+    const r = parseStepResponse(JSON.stringify(obj));
+    expect(r.ok).toBe(false);
+  });
+
+  it("rejects an invalid type value", () => {
+    const obj = JSON.parse(valid);
+    obj.type = "rewrite";
+    const r = parseStepResponse(JSON.stringify(obj));
+    expect(r.ok).toBe(false);
+  });
+
+  it("rejects non-JSON text", () => {
+    const r = parseStepResponse("Sorry, I cannot do that.");
+    expect(r.ok).toBe(false);
+  });
+});
