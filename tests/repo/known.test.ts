@@ -64,4 +64,12 @@ describe("known repo", () => {
     expect(deleteKnown(db, created.id)).toBe(true);
     expect(listKnown(db, 1).length).toBe(0);
   });
+
+  it("returns false when deleting a missing item", () => {
+    expect(deleteKnown(db, 999)).toBe(false);
+  });
+
+  it("lists nothing for a language with no items", () => {
+    expect(listKnown(db, 1).length).toBe(0);
+  });
 });
