@@ -118,3 +118,22 @@ export function parseStepResponse(text: string): ParseResult {
   };
   return { ok: true, value };
 }
+
+export interface AiClient {
+  generate(prompt: string): Promise<string>;
+}
+
+export async function generateStep(
+  client: AiClient,
+  known: KnownItem[],
+  recent: Step[],
+  pack: LanguagePack,
+): Promise<ParseResult> {
+  let text: string;
+  try {
+    text = await client.generate(buildPrompt(known, recent, pack));
+  } catch (e) {
+    return { ok: false, error: `AI request failed: ${(e as Error).message}` };
+  }
+  return parseStepResponse(text);
+}
