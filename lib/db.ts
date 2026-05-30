@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 export type DB = Database.Database;
 
 export function initSchema(db: DB): void {
+  db.pragma("foreign_keys = OFF");
   db.exec(`
     CREATE TABLE IF NOT EXISTS languages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
