@@ -43,4 +43,22 @@ describe("parseStepResponse", () => {
     const r = parseStepResponse("Sorry, I cannot do that.");
     expect(r.ok).toBe(false);
   });
+
+  it("rejects a JSON array", () => {
+    const r = parseStepResponse("[1, 2, 3]");
+    expect(r.ok).toBe(false);
+  });
+
+  it("rejects a non-integer anchor_item_id", () => {
+    const obj = JSON.parse(valid);
+    obj.anchor_item_id = 1.5;
+    const r = parseStepResponse(JSON.stringify(obj));
+    expect(r.ok).toBe(false);
+  });
+
+  it("extracts JSON preceded by prose", () => {
+    const r = parseStepResponse("Sure! Here you go:\n" + valid);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.new_word).toBe("みんな");
+  });
 });

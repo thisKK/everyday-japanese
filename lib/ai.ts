@@ -70,6 +70,10 @@ const STRING_FIELDS: (keyof StepResult)[] = [
   "explanation",
 ];
 
+// Best-effort extraction of a JSON object from model output. Handles markdown
+// code fences and leading/trailing prose. Known limitation: the brace-scan uses
+// lastIndexOf("}"), so a stray "}" in trailing prose can yield invalid JSON and a
+// false-negative parse — callers treat that as a normal failure and surface an error.
 function extractJson(text: string): string {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (fenced) return fenced[1].trim();
@@ -87,14 +91,14 @@ export function parseStepResponse(text: string): ParseResult {
   } catch {
     return { ok: false, error: "Response was not valid JSON." };
   }
-  if (typeof obj !== "object" || obj === null) {
+  if (typeof obj !== "object" || obj === null || Array.isArray(obj)) {
     return { ok: false, error: "Response was not a JSON object." };
   }
   if (obj.type !== "extend" && obj.type !== "branch") {
     return { ok: false, error: "Field 'type' must be 'extend' or 'branch'." };
   }
-  if (typeof obj.anchor_item_id !== "number") {
-    return { ok: false, error: "Field 'anchor_item_id' must be a number." };
+  if (!Number.isInteger(obj.anchor_item_id)) {
+    return { ok: false, error: "Field 'anchor_item_id' must be an integer." };
   }
   for (const f of STRING_FIELDS) {
     if (typeof obj[f] !== "string" || obj[f].trim() === "") {
