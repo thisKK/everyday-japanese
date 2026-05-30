@@ -108,10 +108,10 @@ npm start          # serve the production build at http://localhost:3000
    docker compose down -v
    ```
 
-> If `better-sqlite3` fails to install in the image on an unusual platform, it
-> needs a build toolchain — add `python3`, `make`, and `g++` to the `deps` stage.
-> On standard linux/amd64 and arm64 a prebuilt binary is used, so no toolchain is
-> required.
+> `better-sqlite3` is a native module. When no prebuilt binary matches the image
+> platform it compiles from source, so the `deps` stage installs `python3`,
+> `make`, and `g++` for that. This makes the build robust across platforms at the
+> cost of a slightly longer first build.
 
 ## Project layout
 
