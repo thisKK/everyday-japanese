@@ -133,7 +133,8 @@ export async function generateStep(
   try {
     text = await client.generate(buildPrompt(known, recent, pack));
   } catch (e) {
-    return { ok: false, error: `AI request failed: ${(e as Error).message}` };
+    const message = e instanceof Error ? e.message : String(e);
+    return { ok: false, error: `AI request failed: ${message}` };
   }
   return parseStepResponse(text);
 }
