@@ -25,7 +25,7 @@ export function initSchema(db: DB): void {
       language_id INTEGER NOT NULL REFERENCES languages(id),
       step_date TEXT NOT NULL,
       type TEXT NOT NULL,
-      anchor_item_id INTEGER NOT NULL,
+      anchor_item_id INTEGER NOT NULL REFERENCES known_items(id),
       result_text TEXT NOT NULL,
       result_reading TEXT NOT NULL,
       result_translation TEXT NOT NULL,
@@ -77,7 +77,7 @@ export function createDb(path: string): DB {
     if (dir && !existsSync(dir)) mkdirSync(dir, { recursive: true });
   }
   const db = new Database(path);
-  db.pragma("journal_mode = WAL");
+  if (path !== ":memory:") db.pragma("journal_mode = WAL");
   initSchema(db);
   seedLanguages(db);
   seedKnown(db);
