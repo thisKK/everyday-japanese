@@ -42,6 +42,20 @@ describe("runStep", () => {
     expect(r.ok).toBe(false);
     expect(recentSteps(db, 1, 5).length).toBe(0);
   });
+
+  it("returns an error when the language has no registered pack", async () => {
+    const info = db
+      .prepare("INSERT INTO languages (code, name) VALUES ('xx', 'Testish')")
+      .run();
+    const client: AiClient = { generate: async () => validJson };
+    const r = await runStep(
+      db,
+      client,
+      Number(info.lastInsertRowid),
+      "2026-05-31",
+    );
+    expect(r.ok).toBe(false);
+  });
 });
 
 describe("absorbStep", () => {
@@ -59,5 +73,17 @@ describe("absorbStep", () => {
 
   it("returns null for an unknown step id", () => {
     expect(absorbStep(db, 999)).toBeNull();
+  });
+
+  it("does not absorb the same step twice", async () => {
+    const client: AiClient = { generate: async () => validJson };
+    const r = await runStep(db, client, 1, "2026-05-31");
+    if (!r.ok) throw new Error("setup failed");
+    const first = absorbStep(db, r.step.id);
+    expect(first).not.toBeNull();
+    const countAfterFirst = listKnown(db, 1).length;
+    const second = absorbStep(db, r.step.id);
+    expect(second).toBeNull();
+    expect(listKnown(db, 1).length).toBe(countAfterFirst);
   });
 });

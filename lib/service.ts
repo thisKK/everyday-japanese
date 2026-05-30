@@ -1,6 +1,7 @@
 import type { DB } from "./db";
 import type { AiClient } from "./ai";
 import type { KnownItem, Step } from "./types";
+import type { LanguagePack } from "./lang/types";
 import { generateStep } from "./ai";
 import { getLanguagePack } from "./lang";
 import { listKnown, createKnown, getKnown } from "./repo/known";
@@ -26,7 +27,12 @@ export async function runStep(
 ): Promise<RunStepResult> {
   const lang = getLanguage(db, languageId);
   if (!lang) return { ok: false, error: "Unknown language." };
-  const pack = getLanguagePack(lang.code);
+  let pack: LanguagePack;
+  try {
+    pack = getLanguagePack(lang.code);
+  } catch {
+    return { ok: false, error: `No language pack for '${lang.code}'.` };
+  }
 
   const known = listKnown(db, languageId);
   if (known.length === 0) {
@@ -51,6 +57,7 @@ export async function runStep(
 export function absorbStep(db: DB, stepId: number): KnownItem | null {
   const step = getStep(db, stepId);
   if (!step) return null;
+  if (step.absorbed === 1) return null;
   const item = createKnown(db, {
     language_id: step.language_id,
     term: step.new_word,
