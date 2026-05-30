@@ -35,14 +35,22 @@ export default function TodayPage() {
 
   async function absorb() {
     if (!step) return;
-    const res = await fetch("/api/absorb", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ step_id: step.id }),
-    });
-    if (res.ok) {
+    setError("");
+    try {
+      const res = await fetch("/api/absorb", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ step_id: step.id }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.error ?? "Could not absorb this word.");
+        return;
+      }
       setStep({ ...step, absorbed: 1 });
       loadKnown();
+    } catch {
+      setError("Could not reach the server.");
     }
   }
 
