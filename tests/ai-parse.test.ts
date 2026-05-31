@@ -73,4 +73,39 @@ describe("parseStepResponse", () => {
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.value.new_word).toBe("みんな");
   });
+
+  it("parses a provided category, lowercased and trimmed", () => {
+    const json = JSON.stringify({
+      type: "branch",
+      anchor_item_id: 1,
+      result_text: "猫が好き",
+      result_reading: "neko ga suki",
+      result_translation: "I like cats",
+      new_word: "好き",
+      new_word_reading: "suki",
+      new_word_meaning: "to like",
+      explanation: "Express liking.",
+      category: "  Feelings ",
+    });
+    const r = parseStepResponse(json);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.category).toBe("feelings");
+  });
+
+  it("defaults category to general when missing", () => {
+    const json = JSON.stringify({
+      type: "branch",
+      anchor_item_id: 1,
+      result_text: "猫が好き",
+      result_reading: "neko ga suki",
+      result_translation: "I like cats",
+      new_word: "好き",
+      new_word_reading: "suki",
+      new_word_meaning: "to like",
+      explanation: "Express liking.",
+    });
+    const r = parseStepResponse(json);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.value.category).toBe("general");
+  });
 });

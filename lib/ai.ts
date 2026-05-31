@@ -44,6 +44,7 @@ Rules:
 - "anchor_item_id" must be the id of the known item you built upon (use the closest match; 0 if none).
 - The reading uses ${pack.readingLabel}.
 - "explanation" must teach the new word itself: what it means, when and how to use it, any nuance, and one tiny extra example sentence using it. Do not just describe how the sentence was assembled.
+- "category" must be a single short, lowercase topic for the new word — one of: food, family, travel, time, weather, shopping, feelings, places, work, school, body, animals, numbers, general. Pick the best fit; use "general" only if nothing fits.
 - Fill in EVERY field with a non-empty value. Always provide the ${pack.readingLabel} reading for both "result_reading" and "new_word_reading" — never leave a reading blank.
 
 Respond with ONLY a JSON object, no markdown, in exactly this shape:
@@ -56,7 +57,8 @@ Respond with ONLY a JSON object, no markdown, in exactly this shape:
   "new_word": string,
   "new_word_reading": string,
   "new_word_meaning": string,
-  "explanation": string
+  "explanation": string,
+  "category": string
 }`;
 }
 
@@ -125,6 +127,10 @@ export function parseStepResponse(text: string): ParseResult {
     new_word_reading: asString(obj.new_word_reading),
     new_word_meaning: obj.new_word_meaning,
     explanation: obj.explanation,
+    category:
+      typeof obj.category === "string" && obj.category.trim() !== ""
+        ? obj.category.trim().toLowerCase()
+        : "general",
   };
   return { ok: true, value };
 }
