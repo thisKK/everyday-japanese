@@ -30,4 +30,22 @@ describe("buildPrompt", () => {
     const prompt = buildPrompt(known, recent, ja);
     expect(prompt).toContain("(none yet)");
   });
+
+  it("favors branching to a fresh everyday theme", () => {
+    const prompt = buildPrompt(known, recent, ja);
+    expect(prompt.toLowerCase()).toContain("branch");
+    expect(prompt).toMatch(/theme/i);
+  });
+
+  it("forbids reusing an already-known word as the new word", () => {
+    const prompt = buildPrompt(known, recent, ja);
+    expect(prompt).toMatch(/must not already/i);
+    expect(prompt).toMatch(/genuinely new/i);
+  });
+
+  it("asks the explanation to teach the new word", () => {
+    const prompt = buildPrompt(known, recent, ja);
+    expect(prompt).toMatch(/explanation/i);
+    expect(prompt).toMatch(/when and how to use/i);
+  });
 });
