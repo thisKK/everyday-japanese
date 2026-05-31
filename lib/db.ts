@@ -40,6 +40,20 @@ export function initSchema(db: DB): void {
   `);
 }
 
+export function migrate(db: DB): void {
+  // Collapse any duplicate known_items, keeping the lowest id per
+  // (language_id, term) so existing steps.anchor_item_id references stay valid.
+  db.exec(`
+    DELETE FROM known_items
+    WHERE id NOT IN (
+      SELECT MIN(id) FROM known_items GROUP BY language_id, term
+    );
+  `);
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_known_items_lang_term ON known_items(language_id, term);",
+  );
+}
+
 export function seedLanguages(db: DB): void {
   db.prepare(
     "INSERT OR IGNORE INTO languages (code, name) VALUES ('ja', 'Japanese')",
@@ -80,6 +94,7 @@ export function createDb(path: string): DB {
   const db = new Database(path);
   if (path !== ":memory:") db.pragma("journal_mode = WAL");
   initSchema(db);
+  migrate(db);
   seedLanguages(db);
   seedKnown(db);
   return db;
