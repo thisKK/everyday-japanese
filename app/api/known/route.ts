@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
-  const { term, reading, meaning } = body ?? {};
+  const { term, reading, meaning, category } = body ?? {};
   if (!term || !reading || !meaning) {
     return NextResponse.json(
       { error: "term, reading, and meaning are required." },
@@ -29,6 +29,7 @@ export async function POST(req: Request) {
     reading,
     meaning,
     source: "manual",
+    category: category || "general",
   });
   return NextResponse.json({ item }, { status: 201 });
 }
