@@ -36,11 +36,15 @@ Produce the next single step. Choose one of:
 
 Rules:
 - Add EXACTLY ONE new word. It must be common, simple, and beginner-friendly.
+- The new word MUST NOT already appear in the learner's known list above — pick a genuinely new word.
+- Prefer "branch": reuse a single word the learner already knows in a NEW short, natural sentence on a different everyday theme (food, family, weather, time, shopping, feelings, places). Choose "extend" only occasionally, and never let the growing phrase exceed about 8 words.
+- Avoid repeating the recent steps shown above — choose a fresh angle or theme.
 - Keep the result short and natural — no long or advanced sentences.
 - Use only words the learner already knows plus the one new word.
-- Mostly choose "extend"; occasionally choose "branch" to reuse a known word freshly.
 - "anchor_item_id" must be the id of the known item you built upon (use the closest match; 0 if none).
 - The reading uses ${pack.readingLabel}.
+- "explanation" must teach the new word itself: what it means, when and how to use it, any nuance, and one tiny extra example sentence using it. Do not just describe how the sentence was assembled.
+- Fill in EVERY field with a non-empty value. Always provide the ${pack.readingLabel} reading for both "result_reading" and "new_word_reading" — never leave a reading blank.
 
 Respond with ONLY a JSON object, no markdown, in exactly this shape:
 {
@@ -60,15 +64,21 @@ export type ParseResult =
   | { ok: true; value: StepResult }
   | { ok: false; error: string };
 
-const STRING_FIELDS: (keyof StepResult)[] = [
+// Essential content the app cannot meaningfully display without.
+const REQUIRED_STRING_FIELDS: (keyof StepResult)[] = [
   "result_text",
-  "result_reading",
   "result_translation",
   "new_word",
-  "new_word_reading",
   "new_word_meaning",
   "explanation",
 ];
+
+// Phonetic readings (result_reading, new_word_reading) are supplementary: if the
+// model omits one, default it to "" via asString rather than failing the whole
+// step (the prompt asks for them, but we don't hard-depend on them).
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
 
 // Best-effort extraction of a JSON object from model output. Handles markdown
 // code fences and leading/trailing prose. Known limitation: the brace-scan uses
@@ -100,7 +110,7 @@ export function parseStepResponse(text: string): ParseResult {
   if (!Number.isInteger(obj.anchor_item_id)) {
     return { ok: false, error: "Field 'anchor_item_id' must be an integer." };
   }
-  for (const f of STRING_FIELDS) {
+  for (const f of REQUIRED_STRING_FIELDS) {
     if (typeof obj[f] !== "string" || obj[f].trim() === "") {
       return { ok: false, error: `Field '${f}' must be a non-empty string.` };
     }
@@ -109,10 +119,10 @@ export function parseStepResponse(text: string): ParseResult {
     type: obj.type,
     anchor_item_id: obj.anchor_item_id,
     result_text: obj.result_text,
-    result_reading: obj.result_reading,
+    result_reading: asString(obj.result_reading),
     result_translation: obj.result_translation,
     new_word: obj.new_word,
-    new_word_reading: obj.new_word_reading,
+    new_word_reading: asString(obj.new_word_reading),
     new_word_meaning: obj.new_word_meaning,
     explanation: obj.explanation,
   };

@@ -32,6 +32,18 @@ describe("parseStepResponse", () => {
     expect(r.ok).toBe(false);
   });
 
+  it("accepts a missing reading, defaulting it to an empty string", () => {
+    const obj = JSON.parse(valid);
+    delete obj.result_reading;
+    delete obj.new_word_reading;
+    const r = parseStepResponse(JSON.stringify(obj));
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.value.result_reading).toBe("");
+      expect(r.value.new_word_reading).toBe("");
+    }
+  });
+
   it("rejects an invalid type value", () => {
     const obj = JSON.parse(valid);
     obj.type = "rewrite";
