@@ -1,57 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --color-space-900: #05060d;
+  --color-space-800: #0a0e1f;
+  --color-space-700: #12152b;
+  --color-nebula: #1b2347;
+  --color-star: #cdd6ff;
+  --color-accent: #5b6cff;
+  --color-discover: #ffd166;
+  --font-jp: "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+}
+
 * {
   box-sizing: border-box;
 }
+
+html,
 body {
-  font-family: system-ui, sans-serif;
   margin: 0;
-  background: #faf8f5;
-  color: #222;
+  height: 100%;
+  background: var(--color-space-900);
+  color: var(--color-star);
+  font-family: system-ui, sans-serif;
+  overflow: hidden; /* the universe owns the viewport */
 }
-main {
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 24px;
-}
-nav {
-  display: flex;
-  gap: 16px;
-  padding: 16px 24px;
-  border-bottom: 1px solid #e5e0d8;
-}
-nav a {
-  text-decoration: none;
-  color: #6b4f2a;
-  font-weight: 600;
-}
-button {
-  font: inherit;
-  padding: 10px 16px;
-  border-radius: 8px;
-  border: none;
-  background: #6b4f2a;
-  color: white;
-  cursor: pointer;
-}
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.card {
-  background: white;
-  border: 1px solid #e5e0d8;
-  border-radius: 12px;
-  padding: 16px;
-  margin: 16px 0;
-}
-.term {
-  font-size: 1.4rem;
-}
-.reading {
-  color: #888;
-}
-.error {
-  color: #b00020;
-}
-ul {
-  padding-left: 18px;
+
+.glass {
+  background: rgba(18, 21, 43, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
 }
