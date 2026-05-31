@@ -86,4 +86,25 @@ describe("absorbStep", () => {
     expect(second).toBeNull();
     expect(listKnown(db, 1).length).toBe(countAfterFirst);
   });
+
+  it("does not duplicate a word already known", async () => {
+    const dupJson = JSON.stringify({
+      type: "extend",
+      anchor_item_id: 1,
+      result_text: "こんにちは",
+      result_reading: "konnichiwa",
+      result_translation: "hello",
+      new_word: "こんにちは",
+      new_word_reading: "konnichiwa",
+      new_word_meaning: "hello",
+      explanation: "Already a known greeting.",
+    });
+    const client: AiClient = { generate: async () => dupJson };
+    const r = await runStep(db, client, 1, "2026-05-31");
+    if (!r.ok) throw new Error("setup failed");
+    const before = listKnown(db, 1).length;
+    const added = absorbStep(db, r.step.id);
+    expect(added?.term).toBe("こんにちは");
+    expect(listKnown(db, 1).length).toBe(before); // no new row added
+  });
 });

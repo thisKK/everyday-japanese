@@ -72,4 +72,23 @@ describe("known repo", () => {
   it("lists nothing for a language with no items", () => {
     expect(listKnown(db, 1).length).toBe(0);
   });
+
+  it("returns the existing item instead of duplicating a known term", () => {
+    const first = createKnown(db, {
+      language_id: 1,
+      term: "猫",
+      reading: "neko",
+      meaning: "cat",
+      source: "manual",
+    });
+    const again = createKnown(db, {
+      language_id: 1,
+      term: "猫",
+      reading: "neko",
+      meaning: "cat",
+      source: "expansion",
+    });
+    expect(again.id).toBe(first.id);
+    expect(listKnown(db, 1).length).toBe(1);
+  });
 });

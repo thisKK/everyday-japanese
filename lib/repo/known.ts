@@ -32,6 +32,12 @@ export function getKnown(db: DB, id: number): KnownItem | null {
 }
 
 export function createKnown(db: DB, input: CreateKnownInput): KnownItem {
+  // The known list is deduped on (language_id, term): if the term already
+  // exists for this language, return the existing row instead of inserting.
+  const existing = db
+    .prepare("SELECT * FROM known_items WHERE language_id = ? AND term = ?")
+    .get(input.language_id, input.term) as KnownItem | undefined;
+  if (existing) return existing;
   const info = db
     .prepare(
       "INSERT INTO known_items (language_id, term, reading, meaning, source) VALUES (?, ?, ?, ?, ?)",
