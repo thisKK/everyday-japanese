@@ -39,10 +39,8 @@ export default function AddWordDialog({ onAdd }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" className="glass border-white/15 text-star">
-          + Add word
-        </Button>
+      <DialogTrigger className="glass rounded-md border border-white/15 px-4 py-2 text-sm font-medium text-star hover:bg-white/10">
+        + Add word
       </DialogTrigger>
       <DialogContent className="glass border-white/15 text-star">
         <DialogHeader>
