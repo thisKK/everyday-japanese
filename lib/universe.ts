@@ -77,3 +77,34 @@ export function buildUniverse(
   const metrics = computeMetrics(db, languageId, now);
   return { nodes, edges, metrics };
 }
+
+/**
+ * One-time, deterministic backfill: for each absorbed step with a real anchor,
+ * link the known item it produced (term === new_word) to that anchor, but only
+ * if it has no lineage parent yet. Returns the number of rows updated. Safe to
+ * re-run (the IS NULL guard makes it idempotent).
+ */
+export function backfillEdges(db: DB, languageId: number): number {
+  const steps = db
+    .prepare(
+      "SELECT anchor_item_id, new_word FROM steps WHERE language_id = ? AND absorbed = 1",
+    )
+    .all(languageId) as { anchor_item_id: number; new_word: string }[];
+
+  let updated = 0;
+  const tx = db.transaction(() => {
+    for (const s of steps) {
+      if (s.anchor_item_id <= 0) continue;
+      const info = db
+        .prepare(
+          `UPDATE known_items
+             SET learned_from_item_id = ?
+           WHERE language_id = ? AND term = ? AND learned_from_item_id IS NULL`,
+        )
+        .run(s.anchor_item_id, languageId, s.new_word);
+      updated += info.changes;
+    }
+  });
+  tx();
+  return updated;
+}
