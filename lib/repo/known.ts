@@ -7,6 +7,8 @@ export interface CreateKnownInput {
   reading: string;
   meaning: string;
   source: "manual" | "expansion";
+  category?: string;
+  learned_from_item_id?: number | null;
 }
 
 export interface UpdateKnownInput {
@@ -40,7 +42,9 @@ export function createKnown(db: DB, input: CreateKnownInput): KnownItem {
   if (existing) return existing;
   const info = db
     .prepare(
-      "INSERT INTO known_items (language_id, term, reading, meaning, source) VALUES (?, ?, ?, ?, ?)",
+      `INSERT INTO known_items
+        (language_id, term, reading, meaning, source, category, learned_from_item_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.language_id,
@@ -48,6 +52,8 @@ export function createKnown(db: DB, input: CreateKnownInput): KnownItem {
       input.reading,
       input.meaning,
       input.source,
+      input.category ?? "general",
+      input.learned_from_item_id ?? null,
     );
   return getKnown(db, Number(info.lastInsertRowid)) as KnownItem;
 }
@@ -67,6 +73,12 @@ export function updateKnown(
 }
 
 export function deleteKnown(db: DB, id: number): boolean {
-  const info = db.prepare("DELETE FROM known_items WHERE id = ?").run(id);
+  const tx = db.transaction(() => {
+    db.prepare(
+      "UPDATE known_items SET learned_from_item_id = NULL WHERE learned_from_item_id = ?",
+    ).run(id);
+    return db.prepare("DELETE FROM known_items WHERE id = ?").run(id);
+  });
+  const info = tx();
   return info.changes > 0;
 }
