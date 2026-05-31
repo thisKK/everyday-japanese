@@ -64,3 +64,16 @@ export function computeMetrics(
     coverage: coverageFor(nodes.length),
   };
 }
+
+export function buildUniverse(
+  db: DB,
+  languageId: number,
+  now: string,
+): Universe {
+  const nodes = listKnown(db, languageId);
+  const edges: UniverseEdge[] = nodes
+    .filter((n) => n.learned_from_item_id != null)
+    .map((n) => ({ source: n.id, target: n.learned_from_item_id as number }));
+  const metrics = computeMetrics(db, languageId, now);
+  return { nodes, edges, metrics };
+}

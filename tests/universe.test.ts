@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import Database from "better-sqlite3";
 import { initSchema, seedLanguages, migrate } from "../lib/db";
 import { createKnown } from "../lib/repo/known";
-import { coverageFor, computeMetrics } from "../lib/universe";
+import { coverageFor, computeMetrics, buildUniverse } from "../lib/universe";
 
 let db: Database.Database;
 
@@ -52,5 +52,46 @@ describe("computeMetrics", () => {
     expect(m.addedThisWeek).toBe(1); // only the one created "today"
     expect(m.phrases).toBe(0);
     expect(m.coverage.label).toBe("N5");
+  });
+});
+
+describe("buildUniverse", () => {
+  it("returns all known items as nodes and lineage as edges", () => {
+    const parent = createKnown(db, {
+      language_id: 1,
+      term: "猫",
+      reading: "neko",
+      meaning: "cat",
+      source: "manual",
+      category: "animals",
+    });
+    const child = createKnown(db, {
+      language_id: 1,
+      term: "好き",
+      reading: "suki",
+      meaning: "to like",
+      source: "expansion",
+      category: "feelings",
+      learned_from_item_id: parent.id,
+    });
+
+    const u = buildUniverse(db, 1, "2026-05-31");
+    expect(u.nodes.map((n) => n.id).sort()).toEqual(
+      [parent.id, child.id].sort(),
+    );
+    expect(u.edges).toEqual([{ source: child.id, target: parent.id }]);
+    expect(u.metrics.wordsKnown).toBe(2);
+  });
+
+  it("produces no edges when nothing has a lineage parent", () => {
+    createKnown(db, {
+      language_id: 1,
+      term: "水",
+      reading: "mizu",
+      meaning: "water",
+      source: "manual",
+    });
+    const u = buildUniverse(db, 1, "2026-05-31");
+    expect(u.edges).toEqual([]);
   });
 });
