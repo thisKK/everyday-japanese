@@ -62,8 +62,12 @@ Real usage of the expansion engine surfaced three problems:
 - **Existing-data migration (`lib/db.ts`):** a one-time `migrate(db)` step run
   during init that **deletes duplicate `known_items` rows (keeping the lowest
   `id` per `(language_id, term)`) BEFORE creating the unique index**, so the
-  current polluted DB is repaired. Steps reference `anchor_item_id`; the
-  migration keeps the earliest row so existing FKs remain valid.
+  current polluted DB is repaired. Steps reference `anchor_item_id`, and the
+  migration keeps the earliest row to minimize FK churn. Note: a step that was
+  anchored to a _deleted_ duplicate (a higher `id`) will be left with a dangling
+  `anchor_item_id`. This is tolerated by design — `anchor_item_id` is write-only
+  context that is never read back or joined, so a dangling value is inert (and
+  `PRAGMA foreign_keys = OFF` means the delete never errors).
 
 ### Out of scope (YAGNI)
 
