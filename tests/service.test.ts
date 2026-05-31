@@ -14,9 +14,9 @@ const validJson = JSON.stringify({
   result_text: "こんにちは、みんな",
   result_reading: "konnichiwa, minna",
   result_translation: "hello, everyone",
-  new_word: "みんな",
-  new_word_reading: "minna",
-  new_word_meaning: "everyone",
+  new_word: "ねこ",
+  new_word_reading: "neko",
+  new_word_meaning: "cat",
   explanation: "Greets a group.",
 });
 
@@ -65,7 +65,7 @@ describe("absorbStep", () => {
     if (!r.ok) throw new Error("setup failed");
     const before = listKnown(db, 1).length;
     const added = absorbStep(db, r.step.id);
-    expect(added?.term).toBe("みんな");
+    expect(added?.term).toBe("ねこ");
     expect(added?.source).toBe("expansion");
     expect(listKnown(db, 1).length).toBe(before + 1);
     expect(recentSteps(db, 1, 5)[0].absorbed).toBe(1);
