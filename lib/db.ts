@@ -40,6 +40,13 @@ export function initSchema(db: DB): void {
   `);
 }
 
+function hasColumn(db: DB, table: string, column: string): boolean {
+  const rows = db.prepare(`PRAGMA table_info(${table})`).all() as {
+    name: string;
+  }[];
+  return rows.some((r) => r.name === column);
+}
+
 export function migrate(db: DB): void {
   // Collapse any duplicate known_items, keeping the lowest id per
   // (language_id, term) so existing steps.anchor_item_id references stay valid.
@@ -52,6 +59,23 @@ export function migrate(db: DB): void {
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_known_items_lang_term ON known_items(language_id, term);",
   );
+
+  // Vocabulary Universe columns (additive, idempotent).
+  if (!hasColumn(db, "known_items", "category")) {
+    db.exec(
+      "ALTER TABLE known_items ADD COLUMN category TEXT NOT NULL DEFAULT 'general';",
+    );
+  }
+  if (!hasColumn(db, "known_items", "learned_from_item_id")) {
+    db.exec(
+      "ALTER TABLE known_items ADD COLUMN learned_from_item_id INTEGER REFERENCES known_items(id);",
+    );
+  }
+  if (!hasColumn(db, "steps", "category")) {
+    db.exec(
+      "ALTER TABLE steps ADD COLUMN category TEXT NOT NULL DEFAULT 'general';",
+    );
+  }
 }
 
 export function seedLanguages(db: DB): void {
