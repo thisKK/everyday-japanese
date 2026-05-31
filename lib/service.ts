@@ -64,6 +64,8 @@ export function absorbStep(db: DB, stepId: number): KnownItem | null {
     reading: step.new_word_reading,
     meaning: step.new_word_meaning,
     source: "expansion",
+    category: step.category,
+    learned_from_item_id: step.anchor_item_id > 0 ? step.anchor_item_id : null,
   });
   markAbsorbed(db, stepId);
   return item;
