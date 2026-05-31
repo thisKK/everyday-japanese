@@ -16,13 +16,19 @@
 
 - `lib/ai.ts` — `buildPrompt` rules block (variety, no-repeat, explanation guidance). No schema/signature change.
 - `lib/db.ts` — new exported `migrate(db)`; called inside `createDb` between `initSchema` and `seedLanguages`.
-- `lib/repo/known.ts` — `createKnown` becomes conflict-safe (returns existing row on duplicate `(language_id, term)`).
+- `lib/repo/known.ts` — `createKnown` becomes conflict-safe (returns existing row on duplicate `(language_id, term)` via a SELECT-first check, so it works whether or not the unique index is present).
 - `tests/ai-prompt.test.ts` — assert the three new prompt rules.
 - `tests/db.test.ts` — assert dedup migration + unique index.
 - `tests/repo/known.test.ts` — assert `createKnown` dedup.
-- `tests/service.test.ts` — decouple the existing sample from a seeded word; add an `absorbStep` dedup test.
+- `tests/service.test.ts` — decouple the existing fixture from a seeded word; add an `absorbStep` dedup test.
 
-No FK breakage: the migration keeps the lowest `id` per `(language_id, term)`, so any `steps.anchor_item_id` references to the earliest row stay valid.
+**Important codebase facts (verified):**
+
+- `tests/ai-prompt.test.ts` declares `const recent: Step[] = []` and calls `buildPrompt(known, recent, ja)`.
+- `tests/service.test.ts` uses a `validJson` string fixture (whose `new_word` is the seeded word `みんな`) and inline `{ generate: async () => ... }` clients. It has two describe blocks: `runStep` and `absorbStep`. Its `beforeEach` runs `initSchema` + `seedLanguages` + `seedKnown`.
+- `tests/repo/known.test.ts` `beforeEach` runs `initSchema` + `seedLanguages` only (NO `seedKnown`), so the known list starts empty.
+- `tests/db.test.ts` builds DBs with a local `freshDb()` (`initSchema` + `seedLanguages`); `seedKnown` is called explicitly per-test.
+- `initSchema` sets `PRAGMA foreign_keys = OFF`, so the dedup DELETE cannot raise FK errors. The migration keeps the lowest `id` per `(language_id, term)`.
 
 ---
 
@@ -35,32 +41,32 @@ No FK breakage: the migration keeps the lowest `id` per `(language_id, term)`, s
 
 - [ ] **Step 1: Add failing prompt-content tests**
 
-Append these `it` blocks inside the `describe("buildPrompt", ...)` block in `tests/ai-prompt.test.ts` (after the existing "mentions the reading label" test, before the closing `});`):
+Append these `it` blocks inside `describe("buildPrompt", ...)` in `tests/ai-prompt.test.ts`, before its closing `});`. Note the existing variable is `recent` (not `steps`):
 
 ```typescript
 it("favors branching to a fresh everyday theme", () => {
-  const p = buildPrompt(known, steps, ja);
-  expect(p.toLowerCase()).toContain("branch");
-  expect(p).toMatch(/theme/i);
+  const prompt = buildPrompt(known, recent, ja);
+  expect(prompt.toLowerCase()).toContain("branch");
+  expect(prompt).toMatch(/theme/i);
 });
 
 it("forbids reusing an already-known word as the new word", () => {
-  const p = buildPrompt(known, steps, ja);
-  expect(p).toMatch(/must not already/i);
-  expect(p).toMatch(/genuinely new/i);
+  const prompt = buildPrompt(known, recent, ja);
+  expect(prompt).toMatch(/must not already/i);
+  expect(prompt).toMatch(/genuinely new/i);
 });
 
 it("asks the explanation to teach the new word", () => {
-  const p = buildPrompt(known, steps, ja);
-  expect(p).toMatch(/explanation/i);
-  expect(p).toMatch(/when and how to use/i);
+  const prompt = buildPrompt(known, recent, ja);
+  expect(prompt).toMatch(/explanation/i);
+  expect(prompt).toMatch(/when and how to use/i);
 });
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
 
 Run: `npx vitest run tests/ai-prompt.test.ts`
-Expected: the three new tests FAIL (current prompt says "Mostly choose 'extend'", has no "must not already" / "genuinely new" / "when and how to use" text).
+Expected: the three new tests FAIL (current prompt says `Mostly choose "extend"` and has no "must not already" / "genuinely new" / "when and how to use" text).
 
 - [ ] **Step 3: Replace the Rules block in `buildPrompt`**
 
@@ -116,19 +122,19 @@ git commit -m "feat(ai): favor varied sentences, forbid repeats, teach the new w
 
 - [ ] **Step 1: Add failing migration tests**
 
-Add `migrate` to the import at the top of `tests/db.test.ts`:
+Update the import at the top of `tests/db.test.ts` to add `migrate`:
 
 ```typescript
-import { createDb, migrate } from "../lib/db";
+import { initSchema, seedLanguages, seedKnown, migrate } from "../lib/db";
 ```
 
-Append these `it` blocks inside the `describe("createDb", ...)` block (before its closing `});`):
+Append these `it` blocks inside `describe("db schema & seed", ...)`, before its closing `});`. They reuse the existing local `freshDb()` helper:
 
 ```typescript
-it("dedupes duplicate known_items down to the earliest row", () => {
-  const db = createDb(":memory:");
-  // Simulate a pre-migration DB that accumulated a duplicate.
-  db.exec("DROP INDEX IF EXISTS idx_known_items_lang_term");
+it("dedupes duplicate known_items keeping the earliest row", () => {
+  const db = freshDb();
+  seedKnown(db);
+  // Pre-migration state: insert a duplicate of a seeded term.
   db.prepare(
     "INSERT INTO known_items (language_id, term, reading, meaning, source) VALUES (1, 'こんにちは', 'konnichiwa', 'hello', 'expansion')",
   ).run();
@@ -146,8 +152,10 @@ it("dedupes duplicate known_items down to the earliest row", () => {
   expect(rows[0].id).toBe(1); // earliest (seeded) row kept
 });
 
-it("creates a unique index that blocks duplicate known_items", () => {
-  const db = createDb(":memory:");
+it("migrate adds a unique index that blocks duplicate known_items", () => {
+  const db = freshDb();
+  seedKnown(db);
+  migrate(db);
   expect(() =>
     db
       .prepare(
@@ -161,7 +169,7 @@ it("creates a unique index that blocks duplicate known_items", () => {
 - [ ] **Step 2: Run the tests to verify they fail**
 
 Run: `npx vitest run tests/db.test.ts`
-Expected: FAIL — `migrate` is not exported (import error), and there is no unique index yet.
+Expected: FAIL — `migrate` is not exported (import resolves to `undefined`, so calling it throws), and there is no unique index yet.
 
 - [ ] **Step 3: Add `migrate` and wire it into `createDb`**
 
@@ -216,73 +224,56 @@ git commit -m "feat(db): dedupe known_items and enforce unique (language_id, ter
 
 ---
 
-## Task 3: Decouple the service test from a seeded word
+## Task 3: Decouple the service fixture from a seeded word
 
-The existing `tests/service.test.ts` sample uses `new_word: "みんな"`, which is a seeded starter word. Once `createKnown` dedupes (Task 4), absorbing `みんな` will return the existing seeded row and NOT increase the count — breaking the existing `before + 1` assertion. Change the sample to a genuinely new word first, so the test stays meaningful and every commit stays green.
+The existing `tests/service.test.ts` `validJson` fixture uses `new_word: "みんな"`, which is a seeded starter word. Once `createKnown` dedupes (Task 4), absorbing `みんな` returns the existing seeded row and does NOT increase the count — breaking the existing `before + 1` assertion. Change the fixture's new word to a genuinely new word first, so every commit stays green.
 
 **Files:**
 
 - Modify: `tests/service.test.ts`
 
-- [ ] **Step 1: Change the sample to a non-seeded word**
+- [ ] **Step 1: Change the fixture's new word to a non-seeded word**
 
-In `tests/service.test.ts`, replace this exact block:
+In `tests/service.test.ts`, in the `validJson` object, replace these three exact lines:
 
 ```typescript
-const sample: StepResult = {
-  type: "extend",
-  anchor_item_id: 1,
-  result_text: "こんにちは、みんな",
-  result_reading: "konnichiwa, minna",
-  result_translation: "hello, everyone",
   new_word: "みんな",
   new_word_reading: "minna",
   new_word_meaning: "everyone",
-  explanation: "Adds 'everyone'.",
-};
 ```
 
 with:
 
 ```typescript
-const sample: StepResult = {
-  type: "branch",
-  anchor_item_id: 1,
-  result_text: "こんにちは、ねこ",
-  result_reading: "konnichiwa, neko",
-  result_translation: "hello, cat",
   new_word: "ねこ",
   new_word_reading: "neko",
   new_word_meaning: "cat",
-  explanation:
-    "ねこ (neko) means 'cat'. Use it for a pet or any cat, e.g. ねこ、かわいい (the cat is cute).",
-};
 ```
 
-Then update the two assertions that reference `みんな`:
+(Leave `result_text`, `result_reading`, and `result_translation` unchanged — no assertion couples them to the new word.)
 
-Replace `if (result.ok) expect(result.step.new_word).toBe("みんな");` with:
+Then, in the `absorbStep` test, replace this exact assertion:
 
 ```typescript
-if (result.ok) expect(result.step.new_word).toBe("ねこ");
+expect(added?.term).toBe("みんな");
 ```
 
-Replace `expect(item?.term).toBe("みんな");` with:
+with:
 
 ```typescript
-expect(item?.term).toBe("ねこ");
+expect(added?.term).toBe("ねこ");
 ```
 
 - [ ] **Step 2: Run the tests to verify they pass**
 
 Run: `npx vitest run tests/service.test.ts`
-Expected: PASS — `ねこ` is not seeded, so `absorbStep` adds it and `listKnown` grows by 1, satisfying `before + 1`.
+Expected: PASS — `ねこ` is not seeded, so `absorbStep` adds it and `listKnown` grows by 1, satisfying `before + 1`. The `runStep` test is unaffected (it asserts on `result_text`, which is unchanged).
 
 - [ ] **Step 3: Commit**
 
 ```bash
 git add tests/service.test.ts
-git commit -m "test(service): use a non-seeded word in the absorb sample"
+git commit -m "test(service): use a non-seeded word in the absorb fixture"
 ```
 
 ---
@@ -296,44 +287,52 @@ git commit -m "test(service): use a non-seeded word in the absorb sample"
 
 - [ ] **Step 1: Add a failing repo dedup test**
 
-Append this `it` block inside the `describe("known repo", ...)` block in `tests/repo/known.test.ts` (before its closing `});`):
+`tests/repo/known.test.ts` does NOT seed known words, so create the item twice. Append this `it` block inside `describe("known repo", ...)`, before its closing `});`:
 
 ```typescript
 it("returns the existing item instead of duplicating a known term", () => {
-  const all = listKnown(db, LANG);
-  const first = all[0]; // seeded こんにちは
+  const first = createKnown(db, {
+    language_id: 1,
+    term: "猫",
+    reading: "neko",
+    meaning: "cat",
+    source: "manual",
+  });
   const again = createKnown(db, {
-    language_id: LANG,
-    term: first.term,
-    reading: first.reading,
-    meaning: first.meaning,
+    language_id: 1,
+    term: "猫",
+    reading: "neko",
+    meaning: "cat",
     source: "expansion",
   });
   expect(again.id).toBe(first.id);
-  expect(listKnown(db, LANG).length).toBe(all.length);
+  expect(listKnown(db, 1).length).toBe(1);
 });
 ```
 
 - [ ] **Step 2: Add a failing service absorb-dedup test**
 
-Append this `it` block inside the `describe("service", ...)` block in `tests/service.test.ts` (before its closing `});`):
+Append this `it` block inside `describe("absorbStep", ...)` in `tests/service.test.ts`, before its closing `});`. It reuses the existing `db` (seeded with `こんにちは`) and the inline-client style already used in the file:
 
 ```typescript
-it("absorbStep does not duplicate a word already known", async () => {
-  const db = createDb(":memory:");
-  const dupSample: StepResult = {
-    ...sample,
+it("does not duplicate a word already known", async () => {
+  const dupJson = JSON.stringify({
+    type: "extend",
+    anchor_item_id: 1,
+    result_text: "こんにちは",
+    result_reading: "konnichiwa",
+    result_translation: "hello",
     new_word: "こんにちは",
     new_word_reading: "konnichiwa",
     new_word_meaning: "hello",
-  };
-  const client = new FakeAi(jsonOf(dupSample));
-  const run = await runStep(db, client, 1, "2026-01-01");
-  expect(run.ok).toBe(true);
-  if (!run.ok) return;
+    explanation: "Already a known greeting.",
+  });
+  const client: AiClient = { generate: async () => dupJson };
+  const r = await runStep(db, client, 1, "2026-05-31");
+  if (!r.ok) throw new Error("setup failed");
   const before = listKnown(db, 1).length;
-  const item = absorbStep(db, run.step.id);
-  expect(item?.term).toBe("こんにちは");
+  const added = absorbStep(db, r.step.id);
+  expect(added?.term).toBe("こんにちは");
   expect(listKnown(db, 1).length).toBe(before); // no new row added
 });
 ```
@@ -341,7 +340,7 @@ it("absorbStep does not duplicate a word already known", async () => {
 - [ ] **Step 3: Run the tests to verify they fail**
 
 Run: `npx vitest run tests/repo/known.test.ts tests/service.test.ts`
-Expected: the two new tests FAIL — current `createKnown` always inserts, so the duplicate `こんにちは` insert throws on the unique index (added in Task 2), surfacing as an error in both new tests.
+Expected: the two new tests FAIL — the current `createKnown` always inserts, so the repo test gets two distinct ids (and length 2), and the service test adds a second `こんにちは` row (count grows).
 
 - [ ] **Step 4: Make `createKnown` conflict-safe**
 
@@ -410,4 +409,4 @@ git commit -m "feat(known): dedupe on absorb, returning the existing item"
 Run: `npx vitest run && npx tsc --noEmit`
 Expected: all test files pass; `tsc` reports no errors.
 
-- [ ] **Confirm the spec is fully covered** (variety prompt, teach-the-word prompt, no-repeat prompt rule, unique index, dedup migration of existing data, conflict-safe `createKnown`). All map to Tasks 1, 2, and 4. Junk particle/compound entries are intentionally left for manual pruning via the Words page (spec "Out of scope").
+- [ ] **Confirm spec coverage:** variety prompt (Task 1), teach-the-word prompt (Task 1), no-repeat prompt rule (Task 1), unique index (Task 2), dedup migration of existing data (Task 2), conflict-safe `createKnown` (Task 4). Junk particle/compound entries already in the DB are intentionally left for manual pruning via the Words page (spec "Out of scope").
