@@ -4,6 +4,7 @@ import ForceGraph2D, { type ForceGraphMethods } from "react-force-graph-2d";
 import type { GraphLink, GraphNode } from "@/lib/universe/types";
 import { categoryAngle, categoryColor } from "@/lib/universe/categories";
 import { setCamera } from "@/lib/universe/camera";
+import { cardSpin, cardLevel } from "@/lib/universe/card";
 
 interface Props {
   nodes: GraphNode[];
@@ -84,29 +85,22 @@ export default function UniverseCanvas({
         scale: number,
       ) => {
         const node = n as GraphNode;
+        const x = node.x ?? 0;
+        const y = node.y ?? 0;
         const color = categoryColor(node.category);
-        const r = (node.transient ? 6 : 4) / Math.sqrt(scale);
-        // glow
+        const k = Math.sqrt(scale);
+
+        // soft glow, tinted by category (gold for not-yet-absorbed stars)
         ctx.beginPath();
-        ctx.arc(node.x ?? 0, node.y ?? 0, r * 2.6, 0, Math.PI * 2);
+        ctx.arc(x, y, (node.transient ? 16 : 11) / k, 0, Math.PI * 2);
         ctx.fillStyle = node.transient
           ? "rgba(255,209,102,0.25)"
           : hexToGlow(color);
         ctx.fill();
-        // core
-        ctx.beginPath();
-        ctx.arc(node.x ?? 0, node.y ?? 0, r, 0, Math.PI * 2);
-        ctx.fillStyle = node.transient ? "#ffffff" : color;
-        ctx.fill();
-        // label (only when zoomed in enough, to avoid clutter)
-        if (scale > 1.2 || node.transient) {
-          const fontSize = 12 / scale;
-          ctx.font = `${fontSize}px "Hiragino Kaku Gothic ProN", system-ui, sans-serif`;
-          ctx.fillStyle = node.transient ? "#fff" : "#cdd6ff";
-          ctx.textAlign = "center";
-          ctx.textBaseline = "top";
-          ctx.fillText(node.term, node.x ?? 0, (node.y ?? 0) + r + 2 / scale);
-        }
+
+        const { face, widthFactor } = cardSpin(performance.now(), node.id);
+        const level = cardLevel(scale, !!node.transient);
+        drawCard(ctx, node, { x, y, k, face, widthFactor, level });
       }}
     />
   );
@@ -119,4 +113,145 @@ function hexToGlow(hex: string): string {
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
   return `rgba(${r},${g},${b},0.22)`;
+}
+
+const JP_FONT = '"Hiragino Kaku Gothic ProN", system-ui, sans-serif';
+
+interface CardCtx {
+  x: number;
+  y: number;
+  k: number; // sqrt(scale) — keeps the card visually stable across zoom
+  face: "front" | "back" | "edge";
+  widthFactor: number;
+  level: "chip" | "full";
+}
+
+// A sci-fi HUD card drawn in graph space. The full 360° flip is faked by
+// horizontally squashing the card (and its text) by `widthFactor`; the edge-on
+// sliver becomes a bright vertical glint.
+function drawCard(
+  ctx: CanvasRenderingContext2D,
+  node: GraphNode,
+  c: CardCtx,
+): void {
+  const accent = node.transient ? "#ffd166" : "#00e5ff";
+  const full = c.level === "full";
+  const W = (full ? 62 : 30) / c.k;
+  const H = (full ? 86 : 30) / c.k;
+
+  // edge-on: a single bright glint, no face
+  if (c.face === "edge") {
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = 1.4 / c.k;
+    ctx.beginPath();
+    ctx.moveTo(c.x, c.y - H / 2);
+    ctx.lineTo(c.x, c.y + H / 2);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.scale(Math.max(c.widthFactor, 0.001), 1); // squash to fake the turn
+  ctx.textAlign = "center";
+
+  // glass body
+  roundRect(ctx, -W / 2, -H / 2, W, H, 6 / c.k);
+  ctx.fillStyle = node.transient ? "rgba(28,24,10,0.82)" : "rgba(8,12,30,0.82)";
+  ctx.fill();
+  ctx.lineWidth = 1 / c.k;
+  ctx.strokeStyle = node.transient
+    ? "rgba(255,209,102,0.65)"
+    : "rgba(0,229,255,0.6)";
+  ctx.stroke();
+
+  drawBrackets(ctx, W, H, c.k, accent);
+
+  if (c.level === "chip") {
+    ctx.fillStyle = node.transient ? "#fff7e0" : "#dffaff";
+    ctx.textBaseline = "middle";
+    ctx.font = `${16 / c.k}px ${JP_FONT}`;
+    ctx.fillText(c.face === "front" ? node.term : node.reading, 0, 0);
+    ctx.restore();
+    return;
+  }
+
+  if (c.face === "front") {
+    ctx.fillStyle = node.transient ? "#fff7e0" : "#dffaff";
+    ctx.textBaseline = "middle";
+    ctx.font = `${30 / c.k}px ${JP_FONT}`;
+    ctx.fillText(node.term, 0, -H * 0.12);
+    // divider
+    ctx.strokeStyle = "rgba(180,235,255,0.3)";
+    ctx.beginPath();
+    ctx.moveTo(-W * 0.3, H * 0.08);
+    ctx.lineTo(W * 0.3, H * 0.08);
+    ctx.stroke();
+    ctx.fillStyle = node.transient ? "#ffe9b0" : "#bfeeff";
+    ctx.font = `${13 / c.k}px ${JP_FONT}`;
+    ctx.fillText(node.reading, 0, H * 0.26);
+  } else {
+    ctx.fillStyle = node.transient ? "#ffe9b0" : "#cfeefe";
+    ctx.textBaseline = "middle";
+    ctx.font = `${14 / c.k}px ${JP_FONT}`;
+    ctx.fillText(node.meaning, 0, 0);
+  }
+
+  ctx.restore();
+}
+
+// Four L-shaped corner brackets, the HUD signature.
+function drawBrackets(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  k: number,
+  color: string,
+): void {
+  const len = 9 / k;
+  const m = 5 / k; // inset from the corner
+  const l = -W / 2 + m;
+  const r = W / 2 - m;
+  const t = -H / 2 + m;
+  const b = H / 2 - m;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.4 / k;
+  ctx.beginPath();
+  // top-left
+  ctx.moveTo(l, t + len);
+  ctx.lineTo(l, t);
+  ctx.lineTo(l + len, t);
+  // top-right
+  ctx.moveTo(r - len, t);
+  ctx.lineTo(r, t);
+  ctx.lineTo(r, t + len);
+  // bottom-left
+  ctx.moveTo(l, b - len);
+  ctx.lineTo(l, b);
+  ctx.lineTo(l + len, b);
+  // bottom-right
+  ctx.moveTo(r - len, b);
+  ctx.lineTo(r, b);
+  ctx.lineTo(r, b - len);
+  ctx.stroke();
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
