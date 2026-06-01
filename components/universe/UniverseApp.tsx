@@ -1,13 +1,16 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { useUniverse } from "@/hooks/useUniverse";
+import { initialNav, openTab, closeSheet, type Tab } from "@/lib/universe/nav";
 import LanguageCore from "./LanguageCore";
 import DiscoveryPanel from "./DiscoveryPanel";
 import StarDetail from "./StarDetail";
 import SearchBar from "./SearchBar";
-import AddWordDialog from "./AddWordDialog";
+import AddWordForm from "./AddWordForm";
+import ProfileSheet from "./ProfileSheet";
+import Sheet from "./Sheet";
+import BottomNav from "./BottomNav";
 import type { GraphNode } from "@/lib/universe/types";
 
 const AtmosphereLayer = dynamic(() => import("./AtmosphereLayer"), {
@@ -21,6 +24,10 @@ export default function UniverseApp() {
   const u = useUniverse();
   const [selected, setSelected] = useState<GraphNode | null>(null);
   const [focusId, setFocusId] = useState<number | null>(null);
+  const [nav, setNav] = useState(initialNav);
+
+  const selectTab = (tab: Tab) => setNav((s) => openTab(s, tab));
+  const close = () => setNav(closeSheet);
 
   return (
     <div className="fixed inset-0">
@@ -36,28 +43,7 @@ export default function UniverseApp() {
 
       <LanguageCore metrics={u.metrics} />
 
-      {/* top bar */}
-      <div className="fixed left-4 right-4 top-4 z-20 flex items-center gap-3">
-        <SearchBar nodes={u.nodes} onFocus={(id) => setFocusId(id)} />
-        <div className="ml-auto">
-          <AddWordDialog onAdd={u.addWord} />
-        </div>
-      </div>
-
-      {/* generate */}
-      <div className="fixed bottom-4 left-1/2 z-20 -translate-x-1/2">
-        <Button
-          onClick={u.generate}
-          disabled={u.generating}
-          className="rounded-xl bg-accent px-6 py-6 text-base font-bold text-white shadow-[0_8px_24px_rgba(91,108,255,0.5)]"
-        >
-          {u.generating ? "Discovering…" : "＋ Generate next word"}
-        </Button>
-        {u.error && (
-          <p className="mt-2 text-center text-sm text-red-300">{u.error}</p>
-        )}
-      </div>
-
+      {/* discovery + detail panels stay as today; replaced by 3D flows later */}
       <DiscoveryPanel
         step={u.pendingStep}
         onAbsorb={u.absorb}
@@ -70,6 +56,37 @@ export default function UniverseApp() {
           await u.deleteWord(id);
           setSelected(null);
         }}
+      />
+
+      {/* bottom-sheet surfaces */}
+      <Sheet
+        open={nav.sheet === "search"}
+        onClose={close}
+        title="Search your universe"
+      >
+        <SearchBar
+          nodes={u.nodes}
+          onFocus={(id) => setFocusId(id)}
+          onDone={close}
+        />
+      </Sheet>
+      <Sheet open={nav.sheet === "add"} onClose={close} title="Add a word">
+        <AddWordForm onAdd={u.addWord} onDone={close} />
+      </Sheet>
+      <Sheet
+        open={nav.sheet === "profile"}
+        onClose={close}
+        title="Your universe"
+      >
+        <ProfileSheet metrics={u.metrics} />
+      </Sheet>
+
+      <BottomNav
+        activeTab={nav.activeTab}
+        onSelect={selectTab}
+        onGenerate={u.generate}
+        generating={u.generating}
+        error={u.error}
       />
     </div>
   );
