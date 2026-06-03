@@ -77,4 +77,31 @@ describe("db schema & seed", () => {
         .run(),
     ).toThrow();
   });
+
+  it("migrate adds category and learned_from_item_id columns, idempotently", () => {
+    const db = freshDb();
+    seedKnown(db);
+    migrate(db);
+    migrate(db); // second run must not throw
+
+    const cols = db.prepare("PRAGMA table_info(known_items)").all() as {
+      name: string;
+    }[];
+    const names = cols.map((c) => c.name);
+    expect(names).toContain("category");
+    expect(names).toContain("learned_from_item_id");
+
+    const stepCols = db.prepare("PRAGMA table_info(steps)").all() as {
+      name: string;
+    }[];
+    expect(stepCols.map((c) => c.name)).toContain("category");
+
+    // existing rows get the default category
+    const row = db
+      .prepare("SELECT category FROM known_items LIMIT 1")
+      .get() as {
+      category: string;
+    };
+    expect(row.category).toBe("general");
+  });
 });

@@ -11,6 +11,8 @@ const known: KnownItem[] = [
     reading: "konnichiwa",
     meaning: "hello",
     source: "manual",
+    category: "general",
+    learned_from_item_id: null,
     created_at: "2026-05-31",
   },
 ];

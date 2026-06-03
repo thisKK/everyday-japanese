@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import Database from "better-sqlite3";
-import { initSchema, seedLanguages, seedKnown } from "../lib/db";
+import { initSchema, seedLanguages, seedKnown, migrate } from "../lib/db";
 import { runStep, absorbStep } from "../lib/service";
 import { listKnown } from "../lib/repo/known";
 import { recentSteps } from "../lib/repo/steps";
@@ -23,6 +23,7 @@ const validJson = JSON.stringify({
 beforeEach(() => {
   db = new Database(":memory:");
   initSchema(db);
+  migrate(db);
   seedLanguages(db);
   seedKnown(db);
 });
@@ -106,5 +107,48 @@ describe("absorbStep", () => {
     const added = absorbStep(db, r.step.id);
     expect(added?.term).toBe("こんにちは");
     expect(listKnown(db, 1).length).toBe(before); // no new row added
+  });
+
+  it("absorb records the step's category and lineage on the new word", async () => {
+    const json = JSON.stringify({
+      type: "branch",
+      anchor_item_id: 1,
+      result_text: "みんな、元気",
+      result_reading: "minna, genki",
+      result_translation: "everyone, healthy",
+      new_word: "犬",
+      new_word_reading: "inu",
+      new_word_meaning: "dog",
+      explanation: "Talk about a dog.",
+      category: "animals",
+    });
+    const client: AiClient = { generate: async () => json };
+    const r = await runStep(db, client, 1, "2026-05-31");
+    if (!r.ok) throw new Error("setup failed");
+
+    const added = absorbStep(db, r.step.id);
+    expect(added?.category).toBe("animals");
+    expect(added?.learned_from_item_id).toBe(1);
+  });
+
+  it("absorb leaves lineage null when the step has no anchor (anchor_item_id 0)", async () => {
+    const json = JSON.stringify({
+      type: "branch",
+      anchor_item_id: 0,
+      result_text: "犬",
+      result_reading: "inu",
+      result_translation: "dog",
+      new_word: "鳥",
+      new_word_reading: "tori",
+      new_word_meaning: "bird",
+      explanation: "A bird.",
+      category: "animals",
+    });
+    const client: AiClient = { generate: async () => json };
+    const r = await runStep(db, client, 1, "2026-05-31");
+    if (!r.ok) throw new Error("setup failed");
+
+    const added = absorbStep(db, r.step.id);
+    expect(added?.learned_from_item_id).toBeNull();
   });
 });

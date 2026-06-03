@@ -33,8 +33,8 @@ export function insertStep(db: DB, input: InsertStepInput): Step {
     .prepare(
       `INSERT INTO steps
         (language_id, step_date, type, anchor_item_id, result_text, result_reading,
-         result_translation, new_word, new_word_reading, new_word_meaning, explanation)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         result_translation, new_word, new_word_reading, new_word_meaning, explanation, category)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.language_id,
@@ -48,6 +48,7 @@ export function insertStep(db: DB, input: InsertStepInput): Step {
       input.new_word_reading,
       input.new_word_meaning,
       input.explanation,
+      input.category,
     );
   return getStep(db, Number(info.lastInsertRowid)) as Step;
 }
@@ -64,4 +65,13 @@ export function recentSteps(db: DB, languageId: number, limit: number): Step[] {
 
 export function markAbsorbed(db: DB, id: number): void {
   db.prepare("UPDATE steps SET absorbed = 1 WHERE id = ?").run(id);
+}
+
+export function countAbsorbedSteps(db: DB, languageId: number): number {
+  const row = db
+    .prepare(
+      "SELECT COUNT(*) AS c FROM steps WHERE language_id = ? AND absorbed = 1",
+    )
+    .get(languageId) as { c: number };
+  return row.c;
 }

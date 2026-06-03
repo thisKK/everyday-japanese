@@ -11,6 +11,8 @@ const known: KnownItem[] = [
     reading: "konnichiwa",
     meaning: "hello",
     source: "manual",
+    category: "general",
+    learned_from_item_id: null,
     created_at: "2026-05-31",
   },
 ];
@@ -47,5 +49,27 @@ describe("buildPrompt", () => {
     const prompt = buildPrompt(known, recent, ja);
     expect(prompt).toMatch(/explanation/i);
     expect(prompt).toMatch(/when and how to use/i);
+  });
+
+  it("asks the model to choose a category and include it in the JSON", () => {
+    const prompt = buildPrompt(
+      [
+        {
+          id: 1,
+          language_id: 1,
+          term: "猫",
+          reading: "neko",
+          meaning: "cat",
+          source: "manual",
+          category: "general",
+          learned_from_item_id: null,
+          created_at: "2026-05-31",
+        },
+      ],
+      [],
+      ja,
+    );
+    expect(prompt).toContain('"category"');
+    expect(prompt.toLowerCase()).toContain("category");
   });
 });

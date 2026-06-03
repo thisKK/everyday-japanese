@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import Database from "better-sqlite3";
-import { initSchema, seedLanguages } from "../../lib/db";
+import { initSchema, seedLanguages, migrate } from "../../lib/db";
 import {
+  getLanguage,
+  getStep,
   insertStep,
   recentSteps,
-  getStep,
   markAbsorbed,
-  getLanguage,
+  countAbsorbedSteps,
 } from "../../lib/repo/steps";
 import type { StepResult } from "../../lib/types";
 
@@ -22,11 +23,13 @@ const sample: StepResult = {
   new_word_reading: "minna",
   new_word_meaning: "everyone",
   explanation: "Adding みんな naturally greets a group.",
+  category: "general",
 };
 
 beforeEach(() => {
   db = new Database(":memory:");
   initSchema(db);
+  migrate(db);
   seedLanguages(db);
 });
 
@@ -78,4 +81,35 @@ describe("steps repo", () => {
   it("looks up a language by id", () => {
     expect(getLanguage(db, 1)?.code).toBe("ja");
   });
+
+  it("persists the step category", () => {
+    const step = insertStep(db, baseStep());
+    expect(step.category).toBe("feelings");
+  });
+
+  it("counts only absorbed steps for the language", () => {
+    const a = insertStep(db, baseStep({ new_word: "好き" }));
+    insertStep(db, baseStep({ new_word: "犬", new_word_meaning: "dog" }));
+    expect(countAbsorbedSteps(db, 1)).toBe(0);
+    markAbsorbed(db, a.id);
+    expect(countAbsorbedSteps(db, 1)).toBe(1);
+  });
 });
+
+function baseStep(overrides: Partial<Parameters<typeof insertStep>[1]> = {}) {
+  return {
+    language_id: 1,
+    step_date: "2026-05-31",
+    type: "branch" as const,
+    anchor_item_id: 1,
+    result_text: "猫が好き",
+    result_reading: "neko ga suki",
+    result_translation: "I like cats",
+    new_word: "好き",
+    new_word_reading: "suki",
+    new_word_meaning: "to like",
+    explanation: "Express liking something.",
+    category: "feelings",
+    ...overrides,
+  };
+}
